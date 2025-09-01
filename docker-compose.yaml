@@ -1,0 +1,103 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: siwarsiwar0000
+      POSTGRES_DB: statdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - internal
+
+  db_initializer:
+    image: postgres:16
+    container_name: db_initializer
+    environment:
+      PGPASSWORD: siwarsiwar0000
+    volumes:
+      - ./database_dump.backup:/database_dump.backup
+      - ./trigger_function.sql:/trigger_function.sql
+      - ./create_triggers.sql:/create_triggers.sql
+      - ./initialize_db.sh:/initialize_db.sh
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+    command: ["bash", "/initialize_db.sh"]
+    restart: "no"
+
+  vector_db_listener:
+    build:
+      context: .
+      dockerfile: Dockerfile.listener
+    container_name: vector_db_listener
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=statdb
+      - DB_USER=postgres
+      - DB_PASSWORD=siwarsiwar0000
+    volumes:
+      - ./stat_vdb:/app/stat_vdb
+      - ./.env:/app/.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db_initializer:
+        condition: service_completed_successfully
+    networks:
+      - internal
+    restart: unless-stopped
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+ 
+    depends_on:
+      postgres:
+         condition: service_healthy
+    networks:
+      - internal
+
+  app:
+    build: .
+    container_name: stat-app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: statdb
+      DB_USER: postgres
+      DB_PASSWORD: siwarsiwar0000
+ 
+    volumes:
+      - .:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db_initializer:
+        condition: service_completed_successfully
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+
