@@ -3,6 +3,8 @@ from pydantic import BaseModel
 from app.adapters.outbound.vectordb_adapter import VectorDBAdapter
 from app.config.bootstrap import build_app_services
 
+import utils.transport
+import utils.session
 app = FastAPI(title="Hexagonal NL2SQL Normalizer", version="1.0.0")
 
 class QueryRequest(BaseModel):
