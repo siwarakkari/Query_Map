@@ -131,7 +131,7 @@ class VectorDBAdapter:
         safe_value = value.replace(' ', '_').replace('/', '_').replace('\\', '_')
         return f"{table}.{column_name}_{safe_value}"
 
-    # ---------------- Initial build ----------------
+        # ---------------- Initial build ----------------
     def build(self):
         """Initial load: process manually defined tables, fetch text columns, embed non-numeric unique values, and store in Chroma."""
         for table in self.tables:
@@ -140,36 +140,46 @@ class VectorDBAdapter:
             for col in cols:
                 column_name = col["column_name"]
                 # Process only text columns, skip excluded
-                if col["data_type"] in ("text", "character varying", "character", "varchar", "char") and column_name not in self.excluded_columns:
+                if col["data_type"] in ("text", "character varying", "character", "varchar", "char"):
                     values = self.fetch_column_values(table, column_name)
                     for v in values:
-                        val_str = str(v).strip()
-                        # Ignore numeric values, even in string format
-                        if val_str and not self.is_numeric(val_str):
-                            self.add_value_to_vdb(table, column_name, val_str)
+                        self.add_value_to_vdb(table, column_name, str(v))
 
     # ---------------- Incremental update methods ----------------
     def add_value_to_vdb(self, table_name: str, column_name: str, value: str) -> bool:
-        """Add a single value to the vector database."""
+        """Add a single value to the vector database, with checks for exclusion and numeric values."""
+        val_str = str(value).strip()
+       
+
+        # Check if column is excluded
+        if column_name in self.excluded_columns:
+            logger.debug(f"Skipping excluded column {table_name}.{column_name}")
+            return False
+
+        # Check if value is numeric or empty
+        if not val_str or self.is_numeric(val_str):
+            logger.debug(f"Skipping numeric or empty value '{val_str}' in {table_name}.{column_name}")
+            return False
+
         try:
-            emb = self._get_embedding(value)
+            emb = self._get_embedding(val_str)
             if emb is None:
-                logger.error(f"Failed to generate embedding for value: {value}")
+                logger.error(f"Failed to generate embedding for value: {val_str}")
                 return False
             
-            doc_id = self._generate_doc_id(table_name, column_name, value)
+            doc_id = self._generate_doc_id(table_name, column_name, val_str)
             
             # Check if document already exists
             try:
                 existing = self.collection.get(ids=[doc_id])
-                if existing['ids']:
+                if existing["ids"]:
                     logger.info(f"Document already exists in VDB: {doc_id}")
                     return True
             except Exception:
                 pass  # Document doesn't exist, continue with adding
             
             self.collection.add(
-                documents=[value],
+                documents=[val_str],
                 metadatas=[{"field": column_name, "table": table_name}],
                 ids=[doc_id],
                 embeddings=[emb]
@@ -178,8 +188,9 @@ class VectorDBAdapter:
             return True
             
         except Exception as e:
-            logger.error(f"Error adding value {value} to VDB: {e}")
+            logger.error(f"Error adding value {val_str} to VDB: {e}")
             return False
+
 
     def remove_value_from_vdb(self, table_name: str, column_name: str, value: str) -> bool:
         """Remove a single value from the vector database."""
@@ -221,7 +232,7 @@ class VectorDBAdapter:
         )
         print(result)
         if result["documents"]:
-            return result["documents"][0]
+            return result
         return []
     
     def get_db_content(self):
