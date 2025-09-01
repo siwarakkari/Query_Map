@@ -6,8 +6,7 @@ __pycache__/
 .venv/
 env/
 venv/
-# Large database dump file
-database_dump.backup
+
 
 # ChromaDB data files
 statdb_test0/
