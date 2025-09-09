@@ -25,7 +25,9 @@ services:
     environment:
       PGPASSWORD: siwarsiwar0000
     volumes:
-      - ./database_dump.backup:/database_dump.backup
+      - type: bind
+        source: ./database_dump.backup
+        target: /database_dump.backup
       - ./trigger_function.sql:/trigger_function.sql
       - ./create_triggers.sql:/create_triggers.sql
       - ./initialize_db.sh:/initialize_db.sh
