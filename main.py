@@ -2,8 +2,11 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 from app.adapters.outbound.vectordb_adapter import VectorDBAdapter
 from app.config.bootstrap import build_app_services
+from app.multiagent.supervisor import router as multiagent_router
 
 app = FastAPI(title="Hexagonal NL2SQL Normalizer", version="1.0.0")
+
+app.include_router(multiagent_router)
 
 class QueryRequest(BaseModel):
     field: str
